@@ -1,6 +1,7 @@
 import json
 import streamlit as st
 import pandas as pd
+from db import load_foods_from_db
 from recommender import get_top_ingredient_suggestions
 from recommender import evaluate_recipe
 from custom_ingredients import (
@@ -17,10 +18,14 @@ left, center, right = st.columns([1, 2, 1])
 with center:
 
     #load ingredient data-----
-    with open("data/ingredients.json", "r", encoding="utf-8") as f:
-        ingredient_data = json.load(f)
+    db_ingredients = load_foods_from_db("data/ingredients.db")
 
-    ingredients = ingredient_data["ingredients"]
+    with open("data/supplements.json", "r", encoding="utf-8") as f:
+        supplements_file = json.load(f)
+
+    supplements = supplements_file["ingredients"]
+
+    ingredients = {**db_ingredients, **supplements}
 
     DISPLAYED_NUTRIENT_KEYS = [
         "arginine",
@@ -532,7 +537,7 @@ with center:
         #add ingredients form-----
         st.subheader("Add Ingredient")
 
-        # st.caption("Tip: Type to search ingredients")
+        st.caption("Tip: Type to search ingredients")
 
         ingredient_keys = list(ingredients.keys())
 
@@ -1420,19 +1425,6 @@ with center:
     - Iodized salt uses nutrient values from USDA FoodData Central because iodine values are not reported for salt in CNF.
                     
     - Certain ingredients labeled “(supplement, averaged)” were added manually. Additional details about these ingredients are provided in the Supplements section below.
-                    
-    - The ingredient nutrient dataset used by this calculator is available for download in JSON format below.
-    """)
-        
-        with open("data/ingredients.json", "rb") as file:
-            st.download_button(
-                label="Download ingredient nutrient dataset (JSON)",
-                data=file,
-                file_name="ingredients.json",
-                mime="application/json"
-            )
-    
-        st.markdown("""
     
     **Predefined supplements (included in dataset)**
     - Four predefined supplements were included in the calculator and are labeled "(supplement, averaged)". These include: eggshell powder, fish oil, bone meal, and calcium carbonate.
