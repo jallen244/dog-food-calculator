@@ -1,6 +1,7 @@
 import json
 import streamlit as st
 import pandas as pd
+from analytics import init_analytics, log_event
 from db import load_foods_from_db
 from recommender import get_top_ingredient_suggestions
 from recommender import evaluate_recipe
@@ -12,6 +13,7 @@ from custom_ingredients import (
 )
 
 st.set_page_config(page_title="Dog Food Calculator", layout="wide")
+init_analytics()
 
 left, center, right = st.columns([1, 2, 1])
 
@@ -562,6 +564,14 @@ with center:
                 st.warning("Please enter an amount greater than 0 grams.")
             else:
                 add_ingredient_to_recipe(selected_ingredient, grams)
+                log_event(
+                    "add_ingredient",
+                    {
+                        "ingredient_key": selected_ingredient,
+                        "ingredient_name": ingredients[selected_ingredient]["name"],
+                        "grams": grams,
+                    },
+                )
                 st.success(f"Added {ingredients[selected_ingredient]['name']} ({grams:.1f} g) to recipe.")
 
 
@@ -875,6 +885,16 @@ with center:
                             "display_grams": recipe_grams
                         }
 
+                    log_event(
+                        "add_custom_supplement",
+                        {
+                            "name": custom_name,
+                            "entry_mode": entry_mode,
+                            "recipe_grams": recipe_grams,
+                            "nutrient_count": len(valid_rows),
+                        },
+                    )
+
                     reset_custom_nutrient_rows()
                     reset_custom_percent_rows()
                     st.session_state.show_custom_dialog = False
@@ -886,6 +906,7 @@ with center:
         st.write("Add vitamins, minerals, or other supplements not listed in the ingredient database.")
 
         if st.button("Add Supplement"):
+            log_event("open_add_supplement_dialog")
             st.session_state.show_custom_dialog = True
             st.rerun()
 
@@ -906,6 +927,10 @@ with center:
             st.info("Add at least one ingredient to generate recommendations.")
         else:
             if st.button("Suggest Ingredients"):
+                log_event(
+                    "suggest_ingredients_clicked",
+                    {"recipe_size": len(st.session_state.recipe)}
+                )
                 st.session_state.ingredient_suggestions = get_top_ingredient_suggestions(
                     recipe=st.session_state.recipe,
                     ingredients=all_ingredients,
@@ -929,6 +954,15 @@ with center:
                         f'Add {suggestion["ingredient_name"]} ({suggestion["grams"]} g)',
                         key=f"add_suggested_{i}"
                     ):
+                        log_event(
+                            "add_suggested_ingredient",
+                            {
+                                "ingredient_key": suggestion["ingredient_key"],
+                                "ingredient_name": suggestion["ingredient_name"],
+                                "grams": suggestion["grams"],
+                                "rank": i + 1,
+                            },
+                        )
                         add_ingredient_to_recipe(
                             suggestion["ingredient_key"],
                             suggestion["grams"]
@@ -1048,6 +1082,14 @@ with center:
 
             with col3:
                 if st.button("Remove", key=f"remove_{i}"):
+                    log_event(
+                        "remove_ingredient",
+                        {
+                            "ingredient_key": item["ingredient_key"],
+                            "ingredient_name": item["ingredient_name"],
+                            "display_grams": item.get("display_grams"),
+                        },
+                    )
                     remove_ingredient_from_recipe(i)
                     st.rerun()
 
@@ -1439,7 +1481,9 @@ with center:
                 label="Download supplement average source data",
                 data=file,
                 file_name="supplement_average_sources.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                on_click=log_event,
+                args=("download_supplement_average_sources_xlsx",),
             )
     
         st.markdown("""
@@ -1483,7 +1527,9 @@ with center:
                 label="Download nutrient guideline dataset (JSON)",
                 data=file,
                 file_name="guidelines.json",
-                mime="application/json"
+                mime="application/json",
+                on_click=log_event,
+                args=("download_guidelines_json",),
             )
     
         st.markdown("""                                
